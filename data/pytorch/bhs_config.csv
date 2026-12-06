@@ -1,2 +1,2 @@
 horizon,buy_thr,sell_thr,auc,tuned_on,trees,tree_depth,learn_rate,min_n,loss_reduction,sample_size
-30,0.1,0.1,0.824,2026-11-29,405,4,0.09412049672680665,19,1e-6,0.8947368421052632
+30,0.1,0.1,0.81,2026-12-06,405,4,0.09412049672680665,19,1e-6,0.8947368421052632
