@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.lorcana.dispatch</string>
+
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>/Users/leoohyama/.local/bin/lorcana-dispatch.sh</string>
+  </array>
+
+  <!-- 02:00 local (Eastern) = 07:00 UTC in winter (EST), 06:00 UTC in summer (EDT).
+       If the Mac is asleep at this time, launchd runs it once on wake. -->
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Hour</key>
+    <integer>2</integer>
+    <key>Minute</key>
+    <integer>0</integer>
+  </dict>
+
+  <key>StandardOutPath</key>
+  <string>/Users/leoohyama/Library/Logs/lorcana-dispatch.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/leoohyama/Library/Logs/lorcana-dispatch.log</string>
+</dict>
+</plist>

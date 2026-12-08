@@ -1,8 +1,8 @@
 name: Update Time Series Metrics
 
 on:
-  schedule:
-    - cron: '30 4 * * *' # Or whatever time you have set
+  # Started nightly by a launchd timer on the runner Mac (see ops/launchd/README.md).
+  # GitHub's schedule: trigger was creating runs 8-18h late.
   workflow_dispatch: 
 
 jobs:

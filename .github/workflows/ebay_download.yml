@@ -1,8 +1,8 @@
 name: eBay Daily Market Float (Local Mac Edition)
 
 on:
-  schedule:
-    - cron: '23 4 * * *'
+  # Started nightly by a launchd timer on the runner Mac (see ops/launchd/README.md).
+  # GitHub's schedule: trigger was creating runs 8-18h late.
   workflow_dispatch: 
 
 jobs:

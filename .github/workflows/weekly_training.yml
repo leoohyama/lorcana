@@ -1,8 +1,8 @@
 name: Weekly Lorcana Training & Diagnostics
 
 on:
-  schedule:
-    - cron: '26 4 * * 0' # Runs at 04:26 UTC every Sunday
+  # Started Sundays (UTC) by a launchd timer on the runner Mac (see ops/launchd/README.md).
+  # GitHub's schedule: trigger was creating runs 8-18h late.
   workflow_dispatch: 
 
 jobs:
