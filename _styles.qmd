@@ -310,6 +310,106 @@
   .hype-chip.hype-nodata { justify-content: space-between; }
   .hype-chip.hype-nodata .hype-val { color: var(--text-muted); font-style: italic; font-weight: 600; }
 
+  /* Buy/Hold/Sell verdict line + per-pill "distance to the bar" meters */
+  .sig-verdict { font-size: 12px; line-height: 1.45; color: var(--text-muted); margin: 0 0 8px; }
+  .bar-meter { position: relative; height: 4px; margin: 5px 6px 0; border-radius: 2px; background: rgba(15, 23, 42, 0.55); }
+  .bar-meter .bar-fill { position: absolute; left: 0; top: 0; height: 100%; border-radius: 2px; }
+  .bar-meter .bar-tick { position: absolute; top: -3px; width: 2px; height: 10px; margin-left: -1px; background: var(--text-main); border-radius: 1px; }
+  .bar-cap { font-size: 9px; color: var(--text-main); opacity: 0.75; margin-top: 3px; letter-spacing: 0.3px; }
+
+  /* Report card (Cards tab model-health strip) */
+  .rc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; flex-basis: 100%; }
+  .rc-tile { background: var(--bg-base); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 9px 12px; cursor: help; }
+  .rc-lbl { font-size: 10px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; font-weight: 700; }
+  .rc-main { font-size: 15px; font-weight: 800; color: var(--text-main); margin-top: 2px; }
+  .rc-sub { font-size: 11px; color: var(--text-muted); margin-top: 1px; }
+
+  /* 30-day outlook arrow: list chip + forecast-panel banner. The arrow's tilt
+     encodes strength; the text label carries direction too (never color alone). */
+  .fc-arrow-svg { display: block; flex-shrink: 0; }
+  .fc-chip { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; cursor: help; }
+  .fc-chip-lbl { font-size: 12px; font-weight: 800; }
+  .fc-chip-conf { font-size: 11px; font-weight: 700; color: var(--text-main); background: var(--bg-base); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 0 6px; }
+  .fc-banner { display: flex; align-items: center; gap: 12px; padding: 10px 12px; margin-bottom: 10px; background: var(--bg-base); border: 1px solid var(--border-subtle); border-radius: 10px; cursor: help; }
+  .fc-banner-arrow { width: 44px; height: 44px; flex-shrink: 0; border-radius: 50%; border: 2px solid; display: flex; align-items: center; justify-content: center; }
+  .fc-banner-lbl { font-size: 10px; font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase; color: var(--text-muted); }
+  .fc-banner-main { font-size: 18px; font-weight: 800; line-height: 1.2; }
+  .fc-banner-sub { font-size: 11px; color: var(--text-muted); line-height: 1.45; margin-top: 2px; }
+  .fr-dir-line { color: var(--text-muted); }
+
+  /* Forecast Trust meter: one dot per past 30-day forecast (● hit / ✕ miss) */
+  .fr-trust { margin-bottom: 8px; }
+  .fr-trust-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
+  .fr-trust-lbl { font-size: 10px; font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase; color: var(--text-muted); }
+  .fr-dots { display: inline-flex; gap: 4px; }
+  .fr-dot { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; border-radius: 50%; box-sizing: border-box; font-size: 9px; font-weight: 900; font-style: normal; line-height: 1; cursor: help; vertical-align: middle; transition: transform 0.12s ease; }
+  .fr-dot.hit { background: var(--pos); }
+  .fr-dot.miss { border: 1.5px solid var(--neg); color: var(--neg); }
+  .fr-dot:hover, .fr-dot:focus { transform: scale(1.3); outline: none; }
+  .fr-dot.sm { width: 10px; height: 10px; font-size: 7px; cursor: default; }
+  .fr-trust-score { font-size: 16px; font-weight: 800; color: var(--text-main); }
+  .fr-trust-word { font-size: 13px; font-weight: 800; }
+  .fr-trust-sub { font-size: 11px; color: var(--text-muted); line-height: 1.45; margin-top: 3px; }
+  .trust-mini { font-size: 10px; color: var(--text-muted); margin-top: 2px; white-space: nowrap; }
+
+  /* Forecast Replay chart (custom SVG) */
+  .fr-host { position: relative; width: 100%; }
+  .fr-svg { display: block; max-width: 100%; height: auto; overflow: visible; font-family: Inter, sans-serif; }
+  .fr-empty { padding: 40px; text-align: center; color: var(--text-muted); font-style: italic; }
+  .fr-grid { stroke: var(--bg-hover); stroke-width: 1; }
+  .fr-axis { fill: var(--text-muted); font-size: 10px; }
+  .fr-cap { fill: var(--text-muted); font-size: 10px; font-weight: 600; letter-spacing: 0.3px; }
+  .fr-future { fill: rgba(251, 191, 36, 0.04); }
+  .fr-today { stroke: var(--text-muted); stroke-width: 1; stroke-dasharray: 3 3; }
+  .fr-actual { fill: none; stroke: var(--series-tcg); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .fr-now { fill: var(--series-tcg); stroke: var(--bg-card); stroke-width: 2; }
+  .fr-band { fill: var(--series-chronos); fill-opacity: 0.17; }
+  .fr-live { fill: none; stroke: var(--series-chronos); stroke-width: 2; stroke-dasharray: 5 4; stroke-linecap: round; }
+  .fr-ghost { transition: opacity 0.15s ease; }
+  .fr-ghost-line { fill: none; stroke: var(--series-chronos); stroke-width: 1.5; stroke-opacity: 0.45; stroke-linecap: round; stroke-linejoin: round; }
+  .fr-whisker { stroke: var(--text-muted); stroke-width: 1; stroke-dasharray: 2 2; opacity: 0.7; }
+  .fr-hit { fill: var(--pos); stroke: var(--bg-card); stroke-width: 2; }
+  .fr-miss { fill: var(--bg-card); stroke: var(--neg); stroke-width: 1.5; }
+  .fr-miss-x { stroke: var(--neg); stroke-width: 1.6; stroke-linecap: round; }
+  .fr-svg.fr-has-hl .fr-ghost { opacity: 0.18; }
+  .fr-svg.fr-has-hl .fr-ghost.fr-hl { opacity: 1; }
+  .fr-ghost.fr-hl .fr-ghost-line { stroke-width: 2.5; stroke-opacity: 1; }
+  .fr-end-val { fill: var(--text-main); font-size: 12px; font-weight: 800; }
+  .fr-end-chg { fill: var(--text-muted); font-size: 10px; font-weight: 700; }
+  .fr-cross { stroke: var(--text-muted); stroke-width: 1; opacity: 0.6; pointer-events: none; }
+  .fr-hover { cursor: crosshair; }
+  .fr-tip { position: absolute; top: 18px; pointer-events: none; z-index: 5; background: var(--bg-base); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 7px 10px; font-size: 11px; color: var(--text-main); line-height: 1.55; white-space: nowrap; box-shadow: 0 6px 14px rgba(0,0,0,0.4); }
+  .fr-tip-date { font-weight: 800; color: var(--text-muted); font-size: 10px; text-transform: uppercase; letter-spacing: 0.4px; }
+  .fr-tip-dim { color: var(--text-muted); font-size: 10px; }
+  .fr-tip-ghost { margin-top: 3px; padding-top: 3px; border-top: 1px solid var(--border-subtle); }
+  .fr-sw { display: inline-block; width: 14px; height: 0; margin-right: 6px; vertical-align: middle; }
+  .fr-sw-actual { border-top: 2px solid var(--series-tcg); }
+  .fr-sw-live { border-top: 2px dashed var(--series-chronos); }
+  .fr-sw-ghost { border-top: 2px solid rgba(251, 191, 36, 0.7); }
+  .fr-sw-band { height: 9px; background: rgba(251, 191, 36, 0.22); border-radius: 2px; }
+  .fr-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 6px; font-size: 11px; color: var(--text-muted); }
+  .fr-legend span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+  .fr-legend .fr-dot.sm { margin-right: 2px; }
+  .fr-replay { margin-left: auto; background: transparent; border: 1px solid var(--border-subtle); color: var(--accent-blue); border-radius: 6px; padding: 3px 10px; font-size: 11px; font-weight: 700; cursor: pointer; }
+  .fr-replay:hover { background: var(--bg-hover); }
+
+  /* Replay draw-in. .fr-armed is only added by JS (and never for reduced-motion
+     users), so otherwise the chart renders static. Paths use pathLength="1". */
+  .fr-armed .fr-actual, .fr-armed .fr-ghost-line { stroke-dasharray: 1; stroke-dashoffset: 1; }
+  .fr-armed .fr-whisker, .fr-armed .fr-mark, .fr-armed .fr-fan, .fr-armed .fr-endlbl, .fr-armed .fr-now { opacity: 0; }
+  .fr-armed.fr-play .fr-actual { animation: fr-draw 1.1s ease-out forwards; }
+  .fr-armed.fr-play .fr-ghost-line { animation: fr-draw 0.5s ease-out var(--d) forwards; }
+  .fr-armed.fr-play .fr-whisker { animation: fr-fade 0.3s ease-out var(--d) forwards; }
+  .fr-armed.fr-play .fr-mark { transform-box: fill-box; transform-origin: center; animation: fr-pop 0.3s ease-out var(--d) forwards; }
+  .fr-armed.fr-play .fr-now { transform-box: fill-box; transform-origin: center; animation: fr-pop 0.3s ease-out var(--d) forwards; }
+  .fr-armed.fr-play .fr-fan { transform-box: fill-box; transform-origin: left center; animation: fr-fan 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) var(--d) forwards; }
+  .fr-armed.fr-play .fr-endlbl { animation: fr-in 0.35s ease-out var(--d) forwards; }
+  @keyframes fr-draw { to { stroke-dashoffset: 0; } }
+  @keyframes fr-fade { to { opacity: 0.7; } }
+  @keyframes fr-in { to { opacity: 1; } }
+  @keyframes fr-pop { from { opacity: 0; transform: scale(0.2); } to { opacity: 1; transform: none; } }
+  @keyframes fr-fan { from { opacity: 0; transform: scaleX(0.03); } to { opacity: 1; transform: none; } }
+
   /* Responsive Screen State Changes */
   @media (max-width: 1024px) {
     .modal-top-grid { grid-template-columns: 1fr !important; }

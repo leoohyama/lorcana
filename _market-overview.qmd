@@ -524,7 +524,31 @@ ebay_title_map = new Map(ebay_today_master.map(d => [String(d.item_id).trim(), d
   const escAttr = s => String(s).replace(/"/g, '&quot;');
 
   const money = v => v != null ? '$' + Number(v).toFixed(2) : 'N/A';
-  const pctBadge = (v, color) => `<span style="color:${color}; font-weight:800;">${Math.round(v * 100)}%</span>`;
+  const pctBadge = (v, color) => `<span style="color:${color}; font-weight:800;">${v > 0 && v < 0.01 ? '<1' : Math.round(v * 100)}%</span>`;
+
+  // Decision bars from the pipeline (a card is BUY/SELL when its probability
+  // clears that bar — HOLD is the default). Older metrics rows lack them.
+  const sm = (safeTranspose(ojs_signal_metrics) || [])[0] || {};
+  const H = sm.horizon || 30, MOVE = Math.round((sm.move_thr || 0.10) * 100);
+  const callOf = d => String(d.signal_call || '').toLowerCase();
+  const nCalled = k => rated.filter(d => callOf(d) === k).length;
+  const callBadge = (d, k, color) => callOf(d) === k
+    ? `<span style="display:inline-block; margin-left:6px; padding:1px 6px; border-radius:4px; border:1px solid ${color}; color:${color}; font-size:10px; font-weight:800; letter-spacing:0.4px;">${k.toUpperCase()}</span>` : '';
+  const statusLine = (k) => {
+    if (sm.cut_buy == null && sm.cut_sell == null) return '';
+    const cut = k === 'buy' ? sm.cut_buy : sm.cut_sell, n = nCalled(k);
+    const verb = k === 'buy' ? 'rise' : 'drop';
+    const bar = cut != null ? `${Math.round(cut * 100)}%+ chance of a ${MOVE}% ${verb} within ${H} days` : 'no bar set today';
+    const msg = n > 0
+      ? `<b style="color:var(--text-main);">${n} card${n === 1 ? '' : 's'}</b> clear${n === 1 ? 's' : ''} today's ${k.toUpperCase()} bar (${bar}).`
+      : `<b style="color:var(--text-main);">No card clears today's ${k.toUpperCase()} bar</b> (${bar}) — these are the closest.`;
+    // "9 in 10" only when that's an honest rounding; otherwise a plain percentage.
+    const inTen = p => Math.abs(p * 10 - Math.round(p * 10)) <= 0.25 ? `${Math.round(p * 10)} in 10` : `${Math.round(p * 100)}% of`;
+    const rec = k === 'sell' && sm.tr_sell_n >= 20
+      ? ` In testing, ${inTen(sm.tr_sell_down)} Sell calls were cheaper ${H} days later.`
+      : k === 'buy' && sm.tr_buy_n >= 20 ? ` In testing, ${inTen(sm.tr_buy_up)} Buy calls were pricier ${H} days later.` : '';
+    return `<div style="font-size:12px; color:var(--text-muted); margin:0 0 10px; line-height:1.5;">${msg}${rec}</div>`;
+  };
 
   const buildTable = (subtitle, rows, probKey, probColor) => {
     const body = rows.map((d, i) => `
@@ -537,7 +561,7 @@ ebay_title_map = new Map(ebay_today_master.map(d => [String(d.item_id).trim(), d
           </div>
         </td>
         <td style="padding:9px 8px; text-align:right; color:var(--accent-yellow); font-weight:700; white-space:nowrap;">${money(d.current_price)}</td>
-        <td style="padding:9px 8px; text-align:right; white-space:nowrap;">${pctBadge(d[probKey], probColor)}</td>
+        <td style="padding:9px 8px; text-align:right; white-space:nowrap;">${pctBadge(d[probKey], probColor)}${callBadge(d, probKey === 'p_buy' ? 'buy' : 'sell', probColor)}</td>
       </tr>`).join('');
     return `
       <div style="flex:1; min-width:min(320px, 100%); background:var(--bg-card); border-radius:12px; padding:18px; box-shadow:0 4px 6px -1px rgba(0,0,0,0.3);">
@@ -557,6 +581,7 @@ ebay_title_map = new Map(ebay_today_master.map(d => [String(d.item_id).trim(), d
   const topN = (key) => [...rated].sort((a, b) => b[key] - a[key]).slice(0, 8);
 
   const groupHtml = (accent, probKey) => `
+    ${statusLine(probKey === 'p_buy' ? 'buy' : 'sell')}
     <div style="display:flex; gap:20px; flex-wrap:wrap; width:100%;">
       ${buildTable('Enchanted &amp; Iconic', topN(probKey), probKey, accent)}
     </div>`;

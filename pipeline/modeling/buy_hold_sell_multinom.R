@@ -9,6 +9,10 @@
 #   BUY   if likely to RISE *and* currently at a LOW  (fwd >= +BUY_THR AND pos <= LOW_POS)
 #   HOLD  otherwise (stable, or rising but already expensive)
 #
+# The published CALL is not the argmax of the three probabilities (that is
+# almost always "hold" -- see DECISION LAYER); buy/sell each have a cutoff tuned
+# out-of-sample on the walk-forward holdout, re-tuned every run.
+#
 # Predictors are all AS OF day t (leakage-safe): TCG price dynamics, each card's
 # ALL-TIME high/low position, and -- where eBay data exists -- listing volume,
 # churn (supply/demand) and the eBay/TCG premium (imputed on older days).
@@ -250,6 +254,53 @@ clip_preds <- function(df) {
   df[cols] <- m; df
 }
 
+# Final output clamp: keep each prob in [CLAMP_LO, CLAMP_HI], renormalize -> no
+# degenerate 0/1. CLAMP_LO was 0.01 until 2026-12-10, but in a falling market the
+# honest P(buy) for most cards is well under 1%, so the old floor pinned ~90% of
+# cards to an identical 0.010 and erased the buy ranking. 0.001 keeps it.
+CLAMP_LO <- 0.001; CLAMP_HI <- 0.98
+clamp_norm <- function(df) {
+  m <- as.matrix(df[c(".pred_buy", ".pred_hold", ".pred_sell")])
+  m <- pmin(pmax(m, CLAMP_LO), CLAMP_HI); m <- m / rowSums(m)
+  df$.pred_buy <- m[, 1]; df$.pred_hold <- m[, 2]; df$.pred_sell <- m[, 3]; df
+}
+
+# ---- DECISION LAYER ----------------------------------------------------------
+# Why not argmax: "hold" is ~80-85% of labels, so a *well-calibrated* model almost
+# never puts P(buy) or P(sell) above P(hold) -- argmax collapses to "always hold"
+# even when the model ranks cards well (2026-12-10 audit: holdout Spearman 0.40
+# between p_buy - p_sell and the realized 30d return, yet 248/252 cards called
+# hold and zero buys since late October).
+#
+# Instead each action class gets its own probability cutoff, tuned out-of-sample
+# on the walk-forward holdout: the F1-best cutoff among those whose calls hit at
+# least MIN_LIFT x the class base rate with >= MIN_CALLS calls. Cutoffs re-tune on
+# every run, so they follow the regime (a bull market lowers the buy bar on its own).
+MIN_LIFT  <- 2
+MIN_CALLS <- 30
+tune_cutoff <- function(pooled, k) {
+  s <- pooled[[paste0(".pred_", k)]]; y <- pooled$label == k; base <- mean(y)
+  if (sum(y) < 5) return(NA_real_)
+  cand <- sort(unique(quantile(s, seq(0.50, 0.995, 0.005), names = FALSE)))
+  best <- NA_real_; best_f1 <- -1
+  for (t in cand) {
+    sel <- s >= t; n <- sum(sel); tp <- sum(sel & y)
+    if (n < MIN_CALLS || tp == 0) next
+    prec <- tp / n; rec <- tp / sum(y)
+    if (prec / base < MIN_LIFT) next
+    f1 <- 2 * prec * rec / (prec + rec)
+    if (f1 > best_f1) { best_f1 <- f1; best <- t }
+  }
+  best
+}
+# buy if P(buy) clears its bar, sell if P(sell) clears its bar; when both do (rare)
+# the one cleared by the wider relative margin wins; otherwise hold.
+decide <- function(pb, ps, cut_buy, cut_sell) {
+  rb <- if (is.na(cut_buy))  rep(0, length(pb)) else pb / cut_buy
+  rs <- if (is.na(cut_sell)) rep(0, length(ps)) else ps / cut_sell
+  case_when(rb >= 1 & rb >= rs ~ "buy", rs >= 1 ~ "sell", TRUE ~ "hold")
+}
+
 # Calibrator cascade, smoothest first: beta (parametric, no saturation) ->
 # bootstrapped isotonic (averages many isotonic fits, so far fewer step ties than
 # plain isotonic) -> plain isotonic (always solvable, last resort). Whichever
@@ -411,6 +462,40 @@ ev$pooled %>% mutate(bin = cut(.pred_buy, breaks = seq(0, 1, 0.1), include.lowes
   filter(n > 0) %>% print(n = 20)
 
 # ============================================================================
+# 4b. DECISION CUTOFFS + TRACK RECORD (see "DECISION LAYER" above)
+#     Deployed cutoffs are tuned on the whole walk-forward holdout. The track
+#     record shown to users is CROSS-FITTED so it isn't graded on its own answer
+#     key: each holdout month is called with cutoffs tuned on the other months.
+# ============================================================================
+pooled_c <- clamp_norm(ev$pooled) %>% mutate(mon = floor_date(date, "month"))
+CUT_BUY  <- tune_cutoff(pooled_c, "buy")
+CUT_SELL <- tune_cutoff(pooled_c, "sell")
+BASE_BUY <- mean(pooled_c$label == "buy"); BASE_SELL <- mean(pooled_c$label == "sell")
+
+mons <- sort(unique(pooled_c$mon))
+xfit <- if (length(mons) >= 2) {
+  map_dfr(mons, function(m) {
+    tr <- pooled_c %>% filter(mon != m); te <- pooled_c %>% filter(mon == m)
+    te %>% mutate(call = decide(.pred_buy, .pred_sell, tune_cutoff(tr, "buy"), tune_cutoff(tr, "sell")))
+  })
+} else {  # single chunk: nothing to cross-fit against -> in-sample (flagged in log)
+  message("   (holdout has one month only -> track record is in-sample)")
+  pooled_c %>% mutate(call = decide(.pred_buy, .pred_sell, CUT_BUY, CUT_SELL))
+}
+track <- xfit %>% group_by(call) %>%
+  summarise(n = n(), hit = mean(label == call), avg_ret = mean(fwd_ret),
+            pct_up = mean(fwd_ret > 0), pct_down = mean(fwd_ret < 0), .groups = "drop")
+tr_get <- function(k, col) { v <- track[[col]][track$call == k]; if (length(v)) v else NA_real_ }
+
+cat(sprintf("\nDecision cutoffs (tuned on %s..%s holdout): buy if P(buy) >= %s | sell if P(sell) >= %s\n",
+            min(pooled_c$date), max(pooled_c$date),
+            ifelse(is.na(CUT_BUY), "never", sprintf("%.3f", CUT_BUY)),
+            ifelse(is.na(CUT_SELL), "never", sprintf("%.3f", CUT_SELL))))
+cat(sprintf("Holdout base rates: buy %.1f%% | sell %.1f%%\n", 100 * BASE_BUY, 100 * BASE_SELL))
+cat("Cross-fitted track record of each call over the next", HORIZON_DAYS, "days:\n")
+print(track %>% mutate(across(c(hit, avg_ret, pct_up, pct_down), ~ round(.x, 3))))
+
+# ============================================================================
 # 5. SCORE THE MOST RECENT DAY FOR EVERY CARD (calibrated)
 #    Deploy model is fit on all labeled history EXCEPT the last CAL_DAYS, whose
 #    out-of-sample predictions fit the calibrator -- model + calibrator stay
@@ -420,13 +505,6 @@ message("\n5. Scoring latest day per card (calibrated)...")
 cal_cut      <- max(labeled$date) - CAL_DAYS
 deploy_model <- fit(finalize_workflow(tb$wf, tb$best), data = labeled %>% filter(date <= cal_cut))
 cal_deploy   <- fit_calibrator(augment(deploy_model, labeled %>% filter(date > cal_cut)))
-
-CLAMP_LO <- 0.01; CLAMP_HI <- 0.98
-clamp_norm <- function(df) {  # keep each prob in [CLAMP_LO, CLAMP_HI], renormalize -> no degenerate 0/1
-  m <- as.matrix(df[c(".pred_buy", ".pred_hold", ".pred_sell")])
-  m <- pmin(pmax(m, CLAMP_LO), CLAMP_HI); m <- m / rowSums(m)
-  df$.pred_buy <- m[, 1]; df$.pred_hold <- m[, 2]; df$.pred_sell <- m[, 3]; df
-}
 
 # SAFETY GATE: returns a character vector of problems (empty = healthy). A broken
 # calibrator (e.g. isotonic collapsing a wide raw range into a 0/1 step) shows up
@@ -458,13 +536,17 @@ scored <- augment(deploy_model, score_df) %>% clip_preds() %>% cal_apply(cal_dep
   left_join(hist_tbl, by = "card_id") %>%
   transmute(card_id, name, score_date = date, horizon = HORIZON_DAYS,
             p_buy = round(.pred_buy, 3), p_hold = round(.pred_hold, 3), p_sell = round(.pred_sell, 3),
-            call = c("buy", "hold", "sell")[max.col(cbind(.pred_buy, .pred_hold, .pred_sell))],
+            call = decide(.pred_buy, .pred_sell, CUT_BUY, CUT_SELL),
             hist_days, days_since_release = as.integer(days_since_release),
             is_new = !(card_id %in% train_ids))   # TRUE = outside training universe -> extrapolated
 
 # today's decisiveness: how peaked the calls are (0.33 = coin-flip, 1 = certain)
 avg_conf <- mean(pmax(scored$p_buy, scored$p_hold, scored$p_sell))
 n_new    <- sum(scored$is_new)
+call_n   <- table(factor(scored$call, levels = c("buy", "hold", "sell")))
+cat(sprintf("\nToday's calls: %d buy | %d hold | %d sell\n", call_n[["buy"]], call_n[["hold"]], call_n[["sell"]]))
+if (call_n[["hold"]] == nrow(scored))
+  message("   NOTE: every card is HOLD today -- no card clears either cutoff (check the cutoffs above).")
 
 # --- SAFETY GATE: never publish degenerate scores -------------------------
 # Runs BEFORE the CSV write and the MotherDuck push, so a bad run leaves both the
@@ -528,13 +610,33 @@ if (PUSH) {
     buy_pct = round(100 * mean(labeled$label == "buy"), 1),
     sell_pct = round(100 * mean(labeled$label == "sell"), 1),
     hold_pct = round(100 * mean(labeled$label == "hold"), 1),
-    n_examples = nrow(labeled), avg_confidence = round(avg_conf, 3)
+    n_examples = nrow(labeled), avg_confidence = round(avg_conf, 3),
+    # decision layer + plain-language track record for the dashboard (2026-12-10)
+    cut_buy = CUT_BUY, cut_sell = CUT_SELL, move_thr = BUY_THR,
+    base_buy = round(BASE_BUY, 4), base_sell = round(BASE_SELL, 4),
+    n_buy_today = as.integer(call_n[["buy"]]), n_hold_today = as.integer(call_n[["hold"]]),
+    n_sell_today = as.integer(call_n[["sell"]]),
+    tr_buy_n = as.integer(tr_get("buy", "n")), tr_buy_hit = tr_get("buy", "hit"),
+    tr_buy_ret = tr_get("buy", "avg_ret"), tr_buy_up = tr_get("buy", "pct_up"),
+    tr_sell_n = as.integer(tr_get("sell", "n")), tr_sell_hit = tr_get("sell", "hit"),
+    tr_sell_ret = tr_get("sell", "avg_ret"), tr_sell_down = tr_get("sell", "pct_down"),
+    tr_hold_n = as.integer(tr_get("hold", "n")), tr_hold_ret = tr_get("hold", "avg_ret"),
+    tr_start = min(pooled_c$date), tr_end = max(pooled_c$date)
   )
   dbExecute(con, "CREATE TABLE IF NOT EXISTS buy_hold_sell_metrics (
       run_date DATE, horizon INTEGER, auc DOUBLE, brier DOUBLE, logloss DOUBLE, cv_auc DOUBLE,
       buy_pct DOUBLE, sell_pct DOUBLE, hold_pct DOUBLE, n_examples INTEGER, avg_confidence DOUBLE)")
+  new_cols <- c(cut_buy = "DOUBLE", cut_sell = "DOUBLE", move_thr = "DOUBLE", base_buy = "DOUBLE", base_sell = "DOUBLE",
+                n_buy_today = "INTEGER", n_hold_today = "INTEGER", n_sell_today = "INTEGER",
+                tr_buy_n = "INTEGER", tr_buy_hit = "DOUBLE", tr_buy_ret = "DOUBLE", tr_buy_up = "DOUBLE",
+                tr_sell_n = "INTEGER", tr_sell_hit = "DOUBLE", tr_sell_ret = "DOUBLE", tr_sell_down = "DOUBLE",
+                tr_hold_n = "INTEGER", tr_hold_ret = "DOUBLE", tr_start = "DATE", tr_end = "DATE")
+  for (nm in names(new_cols))
+    dbExecute(con, sprintf("ALTER TABLE buy_hold_sell_metrics ADD COLUMN IF NOT EXISTS %s %s", nm, new_cols[[nm]]))
   dbExecute(con, sprintf("DELETE FROM buy_hold_sell_metrics WHERE run_date = '%s'", run_date))
-  duckdb::dbWriteTable(con, "buy_hold_sell_metrics", metrics_row, append = TRUE)
+  duckdb::duckdb_register(con, "metrics_row_tmp", metrics_row)
+  dbExecute(con, "INSERT INTO buy_hold_sell_metrics BY NAME SELECT * FROM metrics_row_tmp")
+  duckdb::duckdb_unregister(con, "metrics_row_tmp")
 
   dbDisconnect(con, shutdown = TRUE)
   cat(sprintf("Pushed %d rows to buy_hold_sell_scores + metrics (AUC %.3f) for run_date %s.\n",

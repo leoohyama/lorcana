@@ -35,7 +35,9 @@ Treat it as one useful input, not a crystal ball. Forecasts are sometimes wrong 
 The biggest 7-day price risers and fallers. Use the toggle to flip between two views: **TCGplayer Price** (the official market rate) and **eBay Ungraded Median** (what sellers are actually asking). Each row shows the price move in dollars and percent, plus a small 7-day trend line. Tap any row to jump straight to that card's full deep dive. One caution: eBay medians for rarely-listed cards are based on only a handful of listings — hover over a row to see how many listings are behind the number.
 
 **Buy / Hold / Sell signals**
-Every day, a model rates each card with three percentages that add up to 100% — the chance the price **rises** (Buy), **stays flat** (Hold), or **drops** (Sell) over roughly the next 3 weeks. A "BUY 70%" doesn't mean "the price will definitely rise" — it means that in situations that looked like this historically, prices rose about 7 times out of 10.
+Every day, a model rates each card with three percentages that add up to 100% — the chance the price meaningfully **rises** (Buy), **stays put** (Hold), or **drops** (Sell) over the next month. A "SELL 30%" doesn't mean "the price will definitely fall" — it means that in situations that looked like this historically, prices dropped about 3 times out of 10.
+
+Because most cards don't move much in a month, HOLD is nearly always the biggest of the three numbers — so the call is **not** just "whichever is biggest". Instead a card is called **SELL** when its drop chance clears the *Sell bar*, and **BUY** when its rise chance clears the *Buy bar*. Each bar is re-tested every day on past cards the model hadn't seen, and set where its calls were most often right. The little meter under each percentage shows how close a card is to its bar.
 
 **The navbar gauges (top menu)**
 Two live readouts sit in the navigation bar. **Graded share** — the radial dial — is the percentage of today's active eBay listings that are professionally graded (PSA / CGC / BGS / SGC) rather than raw; a higher share means more of the market is certified condition. **On Market** is the total dollar value of every active eBay listing today, with each card priced at its eBay median. Tap either to jump to the Overview.
@@ -65,18 +67,20 @@ Two layers working together, not competing:
 Because "the price will drift up" and "this is a good buy" are different questions. A BUY also requires the card to be reasonably cheap versus its own range — a card that's rising but already near its all-time high is usually rated HOLD. The forecast line answers *where the price may go*; the signal answers *what to do about it*. When in doubt, trust the signal — it has already read the forecast.
 
 **How should I read a single forecast?**
-Treat it as one informed opinion, not a guarantee. It's most useful alongside the card's backtest error and the current market context — a forecast on a card whose past predictions have landed within a few percent is worth far more than one on a wildly unpredictable card. Note the forecast tracks the TCGplayer market price (anchored to actual sales), not eBay asking prices — asks mostly tell us about seller hopes, which is why they feed the hype gauge instead.
+Start with the **30-day outlook arrow**. The forecast is much better at *direction* than at the exact price, so we boil it down to one of five arrows — ↑ Likely up, ↗ Leaning up, → No clear direction, ↘ Leaning down, ↓ Likely down — plus a confidence number. The arrow tilts further the stronger the forecast leans compared with its own uncertainty. The confidence isn't the model grading itself: it's how often recent forecasts that leaned that strongly actually came true 30 days later (e.g. "78%" = 78 of every 100 did). Then check the card's **Forecast Trust** — a forecast on a card whose past predictions kept landing on target is worth far more than one on a wildly unpredictable card. Note the forecast tracks the TCGplayer market price (anchored to actual sales), not eBay asking prices — asks mostly tell us about seller hopes, which is why they feed the hype gauge instead.
 
 **How do we know if the predictions are any good?**
 We constantly test them on the past — this is called *backtesting*. The idea is simple: hide the most recent month of real prices from the model, ask it to "predict" that month, then compare its answer to what actually happened. Repeat over and over.
 
-Every card's deep dive shows the result as a **forecast error** chart. If a card shows an error of ±5%, the model's 30-day predictions for that card have typically landed within 5% of the real price. The shaded area on that chart is the **"no-change" baseline** — how accurate you'd be by lazily assuming the price never moves. The model only earns its keep where its bars are lower than that shade.
+You don't have to take our word for it — every card's deep dive shows its **Forecast Trust**: a row of 10 dots, one for each of the card's last 10 weekly 30-day forecasts. A filled dot ● means that forecast landed within 10% of the real price; a ✕ means it missed. "8/10 — Reliable" means 8 of the last 10 landed on target. Below it we also score a lazy "the price won't change" guess the same way, so you can see whether the forecast actually beat doing nothing for that card.
+
+The chart underneath **replays** those same past forecasts: each faint gold line is an old forecast, drawn from the day it was made to its 30-day target, ending in a ● or ✕ next to where the real price actually went. If the gold lines hug the white price line, the forecast has been trustworthy for that card. Hover a dot to light up its line.
 
 **What makes the Buy/Hold/Sell percentages trustworthy?**
 Two habits, both visible on the Market Explorer:
 
 * **Calibration** — the percentages are tuned so they mean what they say. Across history, calls made with 70% confidence came true about 70% of the time. Uncalibrated models tend to be overconfident; this one is kept honest.
-* **Reliability** — a score for how well the model separates cards that rose from cards that fell, compared to a coin flip. It's shown in plain words (Strong / Fair / Modest / Weak) so you don't need to know the underlying statistic.
+* **A report card** — the Cards tab shows what happened after past calls the model hadn't trained on, in plain words: e.g. "When we said SELL, 9 in 10 fell, avg −7.9% over the next 30 days."
 
 **Do the models learn from their mistakes?**
 Yes — they're retrained from scratch every week on the latest data, so a shift in the market (a new set release, a reprint scare, a spike in demand) works its way into the forecasts within days.
@@ -99,10 +103,12 @@ Yes — they're retrained from scratch every week on the latest data, so a shift
 
 **PSA 10 Median (7D)** — the median price of copies graded a perfect 10 by PSA. Shown for context; these trade at a premium in their own market.
 
-**Forecast error (±%)** — the model's historical "typical miss" for that card's 30-day forecast. Smaller is better; compare it to the no-change baseline before trusting a forecast.
+**30-day outlook** — the forecast reduced to an arrow (which way it leans) and a confidence (how often leans that strong came true recently). High = 75%+, Medium = 60–75%, Low = under 60%.
 
-**Buy / Hold / Sell probability** — the estimated chance a card's price meaningfully rises / stays put / drops over about the next 3 weeks. The three always sum to 100%, and the largest one becomes the card's headline call.
+**Forecast Trust (e.g. 8/10)** — how many of a card's last 10 weekly 30-day forecasts landed within 10% of the real price. 8–10 = Reliable, 5–7 = Mixed, 0–4 = Unreliable. "Typical miss" is the usual gap between forecast and reality for that card. "Called the direction right X of N" counts only the times the price then moved 5% or more.
 
-**Model confidence** — how decisive today's calls are on average, shown in the model-health readout on the Cards tab. Low confidence days aren't broken — they're the model honestly saying "the market is hard to read right now."
+**Buy / Hold / Sell probability** — the estimated chance a card's price meaningfully rises / stays put / drops over the next month. The three always sum to 100%. HOLD is the default call; a card is called BUY or SELL only when that chance clears its daily-tested bar.
+
+**Report card** — the strip at the top of the Cards tab: today's Buy / Hold / Sell counts, and what happened after past Buy and Sell calls ("9 in 10 fell"). Days with few or no Buy calls aren't broken — in a cooling market, honest odds of a big rise are simply low.
 
 **eBay Hype Gauge / anchor gap** — how far a card's eBay asking prices sit above (or below) that card's *own* usual premium over the TCG price. Asks running unusually hot have historically corrected back toward the TCG price rather than pulled it up — so a hot gauge is a caution flag, not a green light.
